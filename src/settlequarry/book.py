@@ -214,6 +214,12 @@ class Book:
             )
         return ref
 
+    def statements(self):
+        with self.connect() as cx:
+            rows = [dict(row) for row in cx.execute("SELECT * FROM statement ORDER BY rowid")]
+            head = cx.execute("SELECT ref FROM snapshot WHERE id=1").fetchone()
+        return rows, head["ref"] if head else None
+
     def desk(self):
         with self.connect() as cx:
             groups = []

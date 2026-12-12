@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Matched evidence{% endblock %}
 {% block content %}<h1>Matched evidence</h1>
-{% if rows %}<p class="muted">{{ count }} matches · Showing the first {{ rows|length }}</p><div class="scroll" role="region" aria-label="Matched groups" tabindex="0"><table><thead><tr><th scope="col">Evidence group</th><th scope="col">Rule</th><th scope="col">Payments / settlements</th><th scope="col" class="number">Net</th></tr></thead><tbody>
+{% if rows %}<p class="muted">{{ count }} matches · Page {{ page }}</p><div class="scroll" role="region" aria-label="Matched groups" tabindex="0"><table><thead><tr><th scope="col">Evidence group</th><th scope="col">Rule</th><th scope="col">Payments / settlements</th><th scope="col" class="number">Net</th></tr></thead><tbody>
 {% for row in rows %}<tr><th scope="row"><a href="/matches/{{ row.id }}">{{ row.members[0] }}</a></th><td>{{ row.method|replace("-"," ")|capitalize }}</td><td>{{ row.count_payment }} / {{ row.count_settlement }}</td><td class="number">{{ row.currency|amount(row.expected.net) }}</td></tr>{% endfor %}
-</tbody></table></div>{% else %}<p>No matched groups in this scope.</p>{% endif %}{% endblock %}
+</tbody></table></div><div class="pager">
+{% if page > 1 %}<a href="/matches?page={{ page - 1 }}">Previous</a>{% endif %}
+{% if count > page * 40 %}<a href="/matches?page={{ page + 1 }}">Next</a>{% endif %}</div>
+{% else %}<p>No matched groups on this page.</p>{% if page > 1 %}<a href="/matches">First page</a>{% endif %}{% endif %}{% endblock %}

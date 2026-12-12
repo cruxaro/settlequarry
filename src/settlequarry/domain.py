@@ -135,8 +135,8 @@ def age(payment, settlement):
 
 def candidates(payments, settled, max_age):
     pairs = []
-    for pay in payments:
-        for settle in settled:
+    for pay in sorted(payments, key=key):
+        for settle in sorted(settled, key=key):
             if 0 <= age(pay, settle) <= max_age:
                 pairs.append(
                     {

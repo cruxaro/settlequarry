@@ -1,0 +1,7 @@
+# Security and qualifications
+
+This local workbook accepts synthetic statement files and contains no connector to a payment rail, bank or financial posting service. It uses a private SQLite file, bounded JSON imports, trusted loopback Host, signed Strict SameSite cookies, CSRF checks and escaped output. Authentication tokens come from the system random source, are stored as digests, and are provisioned by the OS owner. Browser and CLI checks enforce distinct analyst, checker and auditor roles.
+
+Case assignment controls who can propose decisions. The checker validates the current case and request in the same transaction as any balancing entry and audit event. Deletion and mutation of journal or posting rows are blocked by SQLite triggers. Export verification detects event modification relative to an independently retained head. An OS owner can modify a database file and rebuild an internally consistent hash chain. Keep backups and external anchors private.
+
+Matching uses explicit batch or reference identity within a stream and currency, or exact amount with a short date window. Identical amounts cannot establish identity on their own. Large candidate sets and incomplete or cross-currency evidence remain unresolved. No foreign exchange, partial pairing of ambiguous cohorts or automatic period close is supported. This project is for synthetic verification. Report suspected issues privately to the workspace owner.

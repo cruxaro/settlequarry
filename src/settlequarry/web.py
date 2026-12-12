@@ -136,7 +136,8 @@ def app_for(book, secret):
                 f"Statement indexed. {result['added']} rows and {result['duplicate']} duplicates."
             )
             return redirect(url_for("statements"), 303)
-        return render_template("statements.html", scope=book.desk()["scope"])
+        records, scope = book.statements()
+        return render_template("statements.html", scope=scope, records=records)
 
     @app.post("/freeze")
     def freeze():
@@ -207,7 +208,10 @@ def app_for(book, secret):
     def matches():
         queue = book.desk()
         rows = [group for group in queue["groups"] if group["result"] == "MATCHED"]
-        return render_template("matches.html", rows=rows[:100], count=len(rows))
+        page = requested_page()
+        return render_template(
+            "matches.html", rows=rows[(page - 1) * 40 : page * 40], count=len(rows), page=page
+        )
 
     @app.get("/matches/<ref>")
     def match_view(ref):
@@ -232,3 +236,8 @@ def app_for(book, secret):
         )
 
     return app
+
+
+def requested_page():
+    raw = request.args.get("page", "1")
+    return max(1, int(raw)) if raw.isascii() and raw.isdigit() and len(raw) <= 5 else 1
