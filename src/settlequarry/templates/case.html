@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Case {{ row.id[:10] }}{% endblock %}
+{% block content %}
+<a class="back" href="/">← Investigation desk</a>
+<div class="heading"><div><p class="eyebrow">Case {{ row.id[:10] }} · {{ row.currency }}</p><h1>{{ row.reasons[0]|replace("-"," ")|capitalize }}</h1></div><strong class="{{ row.state|lower }}">{{ row.state }}</strong></div>
+<dl class="score"><div><dt>Source net variance</dt><dd>{{ row.currency|amount(row.difference.net) }}</dd></div><div><dt>Residual net variance</dt><dd>{{ row.currency|amount(row.residual) }}</dd></div><div><dt>Assigned analyst</dt><dd>{{ row.analyst or "Unassigned" }}</dd></div></dl>
+<div class="columns"><div>
+<section><h2>Evidence and discrepancies</h2><ul class="reasons">{% for item in row.reasons %}<li>{{ item|replace("-"," ")|capitalize }}</li>{% endfor %}</ul>
+<p class="muted">Rule · {{ row.method|replace("-"," ") }} · {{ row.stream }}</p>
+{% include "evidence.html" %}
+</section>
+<section><h2>Case timeline</h2><ol class="timeline">
+{% for entry in row.timeline %}<li><small class="mono">{{ entry.at[:19]|replace("T"," ") }} UTC · {{ entry.actor }}</small>
+<strong>{{ entry.action|replace("-"," ")|capitalize }}</strong>
+{% if entry.payload.get("row") %}<p>Evidence {{ entry.payload.row }}</p>{% endif %}
+{% if entry.payload.get("detail") %}<p>{{ entry.payload.detail }}</p>{% endif %}
+{% if entry.payload.get("reason") %}<p>{{ entry.payload.reason }}</p>{% endif %}
+{% if entry.payload.get("to") %}<p>Assigned to {{ entry.payload.to }}</p>{% endif %}
+{% if entry.payload.get("kind") %}<p>{{ entry.payload.kind|capitalize }} · <span class="mono">{{ entry.payload.proposal[:10] }}</span></p>{% endif %}
+</li>{% endfor %}
+</ol></section>
+</div><aside>
+<h2>Case actions</h2>
+{% if g.actor[1]=="analyst" and (not row.analyst or row.analyst==g.actor[0]) %}
+<form class="stack section" method="post" action="/cases/{{ row.id }}/assign"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Analyst<select name="analyst">{% for analyst in analysts %}<option {% if analyst==(row.analyst or g.actor[0]) %}selected{% endif %}>{{ analyst }}</option>{% endfor %}</select></label>
+<button class="outline">Assign case</button></form>{% endif %}
+{% if g.actor[1]=="analyst" and row.analyst==g.actor[0] %}
+<details class="section"><summary>Add evidence note</summary>
+<form class="stack" method="post" action="/cases/{{ row.id }}/note"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Source row<select name="evidence"><option value="">Case-level note</option>{% for member in row.members %}<option>{{ member }}</option>{% endfor %}</select></label>
+<label>Evidence note<textarea name="detail" rows="3" required minlength="8" maxlength="1500"></textarea></label><button>Record note</button></form></details>
+{% if row.state=="OPEN" and row.residual != 0 and "ambiguous" not in row.reasons and "candidate-analysis-limit" not in row.reasons and "currency-conflict" not in row.reasons %}
+<form class="stack section" method="post" action="/cases/{{ row.id }}/propose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="adjustment">
+<label>Signed adjustment (minor units)<input name="minor" inputmode="numeric" required></label>
+<label>Adjustment rationale<textarea name="rationale" minlength="8" maxlength="1500" required rows="3"></textarea></label><button>Propose adjustment</button></form>
+{% elif row.state=="OPEN" and row.residual==0 and "ambiguous" not in row.reasons and "candidate-analysis-limit" not in row.reasons %}
+<form class="stack section" method="post" action="/cases/{{ row.id }}/propose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="acknowledge"><label>Acknowledgment rationale<textarea name="rationale" minlength="8" maxlength="1500" required rows="3"></textarea></label><button>Propose acknowledgment</button></form>
+{% endif %}
+{% endif %}
+{% if row.candidates and ("ambiguous" in row.reasons or "candidate-analysis-limit" in row.reasons) %}
+<h2>Candidate pairings</h2>
+{% if g.actor[1]=="analyst" and row.analyst==g.actor[0] and row.state=="OPEN" and row.residual==0 %}
+<form class="stack section" method="post" action="/cases/{{ row.id }}/propose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="match">
+<fieldset><legend>Select one pairing per evidence row</legend>{% for p in row.candidates %}{% if p.exact_breakdown %}<label class="choice"><input type="checkbox" name="pair" value="{{ p.payment }}:{{ p.settlement }}">{{ p.payment }} ↔ {{ p.settlement }} · {{ p.days }} days</label>{% endif %}{% endfor %}</fieldset>
+<label>Pairing rationale<textarea name="rationale" minlength="8" maxlength="1500" required rows="3"></textarea></label><button>Propose pairing</button></form>
+{% else %}<ul>{% for p in row.candidates %}<li>{{ p.payment }} ↔ {{ p.settlement }} · {{ p.days }} days{% if not p.exact_breakdown %} · different breakdown{% endif %}</li>{% endfor %}</ul>{% endif %}{% endif %}
+<h2>Decisions</h2>
+{% for proposal in row.proposals %}<article class="section">
+<h3>{{ proposal.kind|capitalize }} <small class="{{ proposal.state|lower }}">{{ proposal.state }}</small></h3>
+<p>{{ proposal.detail }}</p>
+{% if proposal.payload.get("minor") is not none %}<p>{{ row.currency|amount(proposal.payload.minor) }}</p>{% endif %}
+{% if proposal.payload.get("pairs") %}<ul>{% for p in proposal.payload.pairs %}<li>{{ p[0] }} ↔ {{ p[1] }}</li>{% endfor %}</ul>{% endif %}
+{% if g.actor[1]=="checker" and proposal.state=="PENDING" %}
+<form class="stack" action="/cases/{{ row.id }}/decide" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="proposal" value="{{ proposal.ref }}">
+<label>Decision<select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
+<label>Review rationale<textarea name="rationale" rows="3" required minlength="8" maxlength="1500"></textarea></label><button>Record decision</button></form>{% endif %}
+</article>{% else %}<p class="muted">No decisions yet.</p>{% endfor %}
+{% if row.postings %}
+<h2>Balancing history</h2>
+{% for posting in row.postings %}<article class="section"><p>{{ row.currency|amount(posting.minor) }} · {{ "Reversal" if posting.reverses else "Adjustment" }} <small class="mono">{{ posting.ref[:10] }}</small></p>
+{% if posting.reverses %}<p class="muted">Reverses {{ posting.reverses[:10] }}</p>{% endif %}
+{% if g.actor[1]=="analyst" and row.analyst==g.actor[0] and row.state!="PENDING" and not posting.reverses and posting.ref not in row.postings|map(attribute="reverses")|list %}
+<details><summary>Propose reversal</summary><form class="stack" method="post" action="/cases/{{ row.id }}/propose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="reversal"><input type="hidden" name="reverses" value="{{ posting.ref }}">
+<label>Reversal rationale<textarea name="rationale" rows="3" required minlength="8" maxlength="1500"></textarea></label><button>Submit reversal</button></form></details>
+{% endif %}</article>{% endfor %}{% endif %}
+</aside></div>
+{% endblock %}

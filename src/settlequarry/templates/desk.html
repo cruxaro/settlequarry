@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}<div class="heading"><div><p class="eyebrow">Synthetic settlement scope</p><h1>Investigation desk</h1></div>
+{% if scope %}<small class="mono">Scope {{ scope[:12] }}</small>{% endif %}</div>
+{% if scope %}
+<dl class="score"><div><dt>Open</dt><dd>{{ totals.OPEN }}</dd></div><div><dt>Pending check</dt><dd>{{ totals.PENDING }}</dd></div><div><dt>Resolved</dt><dd>{{ totals.RESOLVED }}</dd></div></dl>
+<form class="filters" method="get"><label>Case state<select name="state"><option value="">All states</option>{% for selection in ["OPEN","PENDING","RESOLVED"] %}<option value="{{ selection }}" {% if state==selection %}selected{% endif %}>{{ selection|capitalize }}</option>{% endfor %}</select></label>
+<label>Currency<select name="currency"><option value="">All currencies</option>{% for code in currencies %}<option {% if currency==code %}selected{% endif %}>{{ code }}</option>{% endfor %}</select></label>
+<label class="choice"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> Assigned to me</label><button class="outline">Filter cases</button></form>
+{% if rows %}<div class="scroll" role="region" aria-label="Investigation cases" tabindex="0"><table><thead><tr>
+<th scope="col">Case and evidence</th><th scope="col">State</th><th scope="col">Assigned analyst</th><th scope="col" class="number">Residual net variance</th><th scope="col">Evidence date</th>
+</tr></thead><tbody>
+{% for row in rows %}<tr><th scope="row"><a href="/cases/{{ row.id }}">{{ row.reasons[0]|replace("-"," ")|capitalize }} · {{ row.currency }} <small>{{ row.members[0] }}</small></a></th><td class="{{ row.state|lower }}">{{ row.state }}</td><td>{{ row.analyst or "Unassigned" }}</td><td class="number">{{ row.currency|amount(row.residual) }}</td><td>{{ row.first_date }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="pager"><span>Page {{ page }} · {{ found }} cases</span>
+{% if page > 1 %}<a href="{{ url_for('desk', state=state, currency=currency, mine='1' if mine else '', page=page-1) }}">Previous</a>{% endif %}
+{% if found > page * 40 %}<a href="{{ url_for('desk', state=state, currency=currency, mine='1' if mine else '', page=page+1) }}">Next</a>{% endif %}</div>
+{% else %}<p class="notice">No cases match the current filters.</p>{% if page > 1 %}<a href="{{ url_for('desk', state=state, currency=currency, mine='1' if mine else '') }}">First page</a>{% endif %}
+{% endif %}
+{% else %}<p class="notice">Import synthetic statements and freeze a reconciliation scope to create cases.</p><a href="/statements">Open statements</a>{% endif %}
+{% endblock %}

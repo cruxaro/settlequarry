@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Matched group{% endblock %}
+{% block content %}<a class="back" href="/matches">← Matched evidence</a>
+<p class="eyebrow">{{ row.currency }} · {{ row.id[:10] }}</p><h1>{{ row.method|replace("-"," ")|capitalize }} match</h1>
+<p>{{ row.count_payment }} payment records and {{ row.count_settlement }} settlement records agree on gross, fee, source adjustments and net within the matching window.</p>
+{% include "evidence.html" %}{% endblock %}

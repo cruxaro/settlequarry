@@ -16,6 +16,7 @@ from .domain import (
     BookError,
     Record,
     Statement,
+    decode,
     key,
     packed,
     reconcile,
@@ -46,11 +47,14 @@ CREATE TABLE proposal (
  author TEXT NOT NULL REFERENCES user(name), detail TEXT NOT NULL,
  payload TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('PENDING','APPROVED','REJECTED'))
 ) STRICT;
+CREATE INDEX proposal_case ON proposal(investigation);
 CREATE UNIQUE INDEX proposal_pending ON proposal(investigation) WHERE state='PENDING';
 CREATE TABLE posting (
  ref TEXT PRIMARY KEY REFERENCES proposal(ref), investigation TEXT NOT NULL REFERENCES investigation(ref),
  currency TEXT NOT NULL, minor INTEGER NOT NULL, reverses TEXT UNIQUE REFERENCES posting(ref)
 ) STRICT;
+CREATE INDEX posting_case ON posting(investigation);
+CREATE INDEX posting_currency ON posting(currency);
 CREATE TABLE journal (
  seq INTEGER PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, ref TEXT NOT NULL,
  payload TEXT NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL UNIQUE
@@ -128,8 +132,9 @@ class Book:
                 for row in cx.execute("SELECT name FROM user WHERE role='analyst' ORDER BY name")
             ]
 
-    def ingest(self, actor, doc: Statement, original: bytes):
+    def ingest(self, actor, original: bytes):
         require(actor, "analyst")
+        doc = Statement.model_validate(decode(original))
         ref = hashlib.sha256(original).hexdigest()
         result = {"statement": ref, "added": 0, "duplicate": 0}
         with self.connect(write=True) as cx:
@@ -223,20 +228,20 @@ class Book:
             ready = cx.execute("SELECT ref FROM snapshot").fetchone()
         return {"scope": ready["ref"] if ready else None, "groups": groups}
 
+    def matched(self, ref):
+        with self.connect() as cx:
+            row = cx.execute(
+                "SELECT body FROM evidence WHERE ref=? AND status='MATCHED'", (ref,)
+            ).fetchone()
+            if not row:
+                raise BookError("matched evidence group does not exist")
+            doc = json.loads(row["body"])
+            return doc | {"records": records_for(cx, doc)}
+
     def case(self, ref):
         with self.connect() as cx:
             evidence, analyst = get_case(cx, ref)
-            members = []
-            for identity in evidence["members"]:
-                entry = dict(
-                    cx.execute(
-                        "SELECT r.*,s.source FROM record r JOIN statement s "
-                        "ON r.statement=s.ref WHERE r.ref=?",
-                        (identity,),
-                    ).fetchone()
-                )
-                entry["body"] = json.loads(entry["body"])
-                members.append(entry)
+            members = records_for(cx, evidence)
             history = [
                 event(row)
                 for row in cx.execute("SELECT * FROM journal WHERE ref=? ORDER BY seq", (ref,))
@@ -354,11 +359,19 @@ class Book:
             snapshot = cx.execute("SELECT * FROM snapshot").fetchone()
             if not snapshot:
                 raise BookError("reconcile before preparing a report")
-            records = [
-                Record.model_validate_json(row["body"])
-                for row in cx.execute("SELECT body FROM record")
+            raw = [
+                dict(row)
+                for row in cx.execute("SELECT ref,statement,line,body FROM record ORDER BY ref")
             ]
-            groups = [json.loads(row["body"]) for row in cx.execute("SELECT body FROM evidence")]
+            records = [Record.model_validate_json(row["body"]) for row in raw]
+            groups = [
+                json.loads(row["body"])
+                for row in cx.execute("SELECT body FROM evidence ORDER BY rowid")
+            ]
+            if sha([snapshot["rule"], raw, groups]) != snapshot["ref"]:
+                raise BookError(
+                    "source rows or the evidence partition differ from the frozen scope"
+                )
             verify_partition(records, groups)
             lines = {}
             for currency in sorted({record.currency for record in records}):
@@ -408,6 +421,21 @@ def reason(text):
     if not 8 <= len(text) <= 1500:
         raise BookError("provide a reason of 8 to 1500 characters")
     return text
+
+
+def records_for(cx, evidence):
+    members = []
+    for identity in evidence["members"]:
+        entry = dict(
+            cx.execute(
+                "SELECT r.*,s.source FROM record r JOIN statement s "
+                "ON r.statement=s.ref WHERE r.ref=?",
+                (identity,),
+            ).fetchone()
+        )
+        entry["body"] = json.loads(entry["body"])
+        members.append(entry)
+    return members
 
 
 def get_case(cx, ref):

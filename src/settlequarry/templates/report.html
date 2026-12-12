@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Reconciliation{% endblock %}
+{% block content %}<div class="heading"><div><p class="eyebrow">{{ report.record_count }} source records · {{ report.group_count }} groups</p><h1>Reconciliation</h1></div>
+<div class="actions"><a class="button outline" href="/report.json">Export report</a>{% if g.actor[1] in ("checker","auditor") %}<a class="button outline" href="/audit.json">Export audit</a>{% endif %}</div></div>
+<div class="scroll" role="region" aria-label="Currency reconciliation" tabindex="0"><table><thead><tr>
+<th scope="col">Currency</th><th scope="col" class="number">Expected net</th><th scope="col" class="number">Observed net</th><th scope="col" class="number">Source variance</th><th scope="col" class="number">Approved entries</th><th scope="col" class="number">Residual net</th><th scope="col">Open cases</th>
+</tr></thead><tbody>
+{% for currency,row in report.currency.items() %}<tr><th scope="row">{{ currency }}</th>
+{% for value in (row.expected.net,row.observed.net,row.difference.net,row.balanced_entries,row.unresolved_net) %}<td class="number">{{ currency|amount(value) }}</td>{% endfor %}
+<td>{{ row.open_cases }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Gross, fee and source adjustment</h2>
+{% for currency,row in report.currency.items() %}
+<details class="section"><summary>{{ currency }} decomposition</summary>
+<div class="scroll" role="region" aria-label="{{ currency }} source breakdown" tabindex="0"><table><thead><tr><th scope="col">Component</th><th scope="col" class="number">Expected</th><th scope="col" class="number">Observed</th><th scope="col" class="number">Difference</th></tr></thead><tbody>
+{% for item in ("gross","fee","adjustment","net") %}<tr><th scope="row">{{ item|capitalize }}</th><td class="number">{{ currency|amount(row.expected[item]) }}</td><td class="number">{{ currency|amount(row.observed[item]) }}</td><td class="number">{{ currency|amount(row.difference[item]) }}</td></tr>{% endfor %}
+</tbody></table></div></details>{% endfor %}
+<p class="mono break">Audit head · {{ report.audit_head }}</p>
+{% endblock %}

@@ -166,7 +166,9 @@ def group(method, rows, options=None, currency_conflict=False):
             reasons.append("candidate-analysis-limit")
         elif method != "batch" and (len(payments) != 1 or len(settled) != 1):
             reasons.append("ambiguous")
-        elif not 0 <= age(payments[0], settled[-1]) <= (3 if method == "amount-date" else 14):
+        elif age(payments[0], settled[0]) < 0 or age(payments[0], settled[-1]) > (
+            3 if method == "amount-date" else 14
+        ):
             reasons.append("settlement-window")
         reasons.extend(f"{field}-variance" for field in AMOUNTS if diffs[field])
     ids = [key(row) for row in ordered]

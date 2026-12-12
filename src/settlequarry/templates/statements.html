@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Statements{% endblock %}
+{% block content %}<p class="eyebrow">Synthetic inputs</p><h1>Statements</h1>
+{% if scope %}<p class="notice">Scope {{ scope[:12] }} is frozen.</p><a href="/report">Open reconciliation</a>
+{% elif g.actor[1]=="analyst" %}<div class="columns"><section><h2>Import statement</h2><form class="stack" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Statement JSON<input type="file" name="statement" accept="application/json,.json" required></label><button>Index evidence</button></form>
+<h2>Freeze scope</h2><p>Freeze after all statement evidence has been indexed.</p><form method="post" action="/freeze"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Reconcile statements</button></form></section>
+<section><h2>Sample investigation</h2><p>Load the synthetic payment and settlement sample with one fee variance and an ambiguous pairing.</p><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="sample"><button class="outline">Load sample scope</button></form></section></div>
+{% else %}<p>Awaiting a frozen scope from an analyst.</p>{% endif %}{% endblock %}

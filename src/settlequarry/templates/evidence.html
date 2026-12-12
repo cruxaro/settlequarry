@@ -1,0 +1,6 @@
+<div class="scroll" role="region" aria-label="Source records" tabindex="0"><table>
+<thead><tr><th scope="col">Evidence</th><th scope="col">Date</th><th scope="col" class="number">Gross</th><th scope="col" class="number">Fee</th><th scope="col" class="number">Source adjustment</th><th scope="col" class="number">Net</th></tr></thead><tbody>
+{% for doc in row.records %}{% set data=doc.body %}
+<tr id="record-{{ data.kind }}-{{ data.id }}"><th scope="row">{{ data.kind|capitalize }} {{ data.id }}<small>{{ doc.source }} · row {{ doc.line }}</small><small class="mono">{{ doc.statement[:12] }}</small></th><td>{{ data.date }}</td>
+{% for field in ("gross","fee","adjustment","net") %}<td class="number">{{ data.currency|amount(data[field]) }}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>
