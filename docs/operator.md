@@ -2,6 +2,11 @@
 
 Verify checksums and install the release in a new private environment.
 
+For a source checkout, run `uv sync --locked --python 3.12` and prefix the
+commands below with `uv run --locked`. This path lets you open a local workspace and reproduce a synthetic statement reconciliation.
+
+Use the following commands if you already have the archived candidate files.
+
 ```sh
 shasum -a 256 -c SHA256SUMS
 uv venv --python 3.12
