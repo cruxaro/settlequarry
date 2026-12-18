@@ -603,9 +603,24 @@ def event(row):
 def verify_audit(audit, head=None):
     try:
         anchor = ZERO
-        if audit["version"] != 1:
+        if (
+            not isinstance(audit, dict)
+            or audit.keys() != {"version", "head", "events"}
+            or type(audit["version"]) is not int
+            or audit["version"] != 1
+            or not isinstance(audit["events"], list)
+        ):
             return False
+        text_fields = ("at", "action", "actor", "ref", "previous", "digest")
         for number, entry in enumerate(audit["events"], 1):
+            if (
+                not isinstance(entry, dict)
+                or entry.keys() != {"seq", "payload", *text_fields}
+                or type(entry["seq"]) is not int
+                or not isinstance(entry["payload"], dict)
+                or not all(isinstance(entry[key], str) and entry[key] for key in text_fields)
+            ):
+                return False
             computed = sha({name: val for name, val in entry.items() if name != "digest"})
             if (
                 entry["seq"] != number
