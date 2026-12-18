@@ -235,3 +235,23 @@ def test_web_sessions_roles_and_csrf(workspace):
     with client.session_transaction(**host) as session:
         csrf = session["csrf"]
     assert client.post("/freeze", data={"csrf": csrf}, **host).status_code == 403
+
+
+def test_verify_audit_rejects_wrong_journal_shapes(tmp_path):
+    from settlequarry.domain import sha
+
+    book = Book(tmp_path / "journal.sqlite")
+    book.init()
+    empty = book.audit()
+    assert verify_audit(empty)
+    for bad in ({"events": {}}, {"events": ""}, {"version": True}, {"extra": 1}):
+        assert not verify_audit(empty | bad)
+
+    book.add_user(*AUDITOR)
+    audit = book.audit()
+    assert verify_audit(audit, audit["head"])
+    for change in ({"seq": True}, {"seq": 1.0}, {"actor": None}, {"payload": []}):
+        entry = audit["events"][0] | change
+        del entry["digest"]
+        head = sha(entry)
+        assert not verify_audit(audit | {"head": head, "events": [entry | {"digest": head}]})
